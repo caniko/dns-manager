@@ -18,17 +18,17 @@ zone files, and provider-specific YAML.
 
 DNS data is **declared in Nix** and **resolved and rendered in Rust**.
 
-- The Nix layer is thin: declare data through the `networking.domains` NixOS
-  module and a standalone `extraConfig` attrset; `dns-manager.lib.collect`
-  serializes it to Pkl for the binary.
+- Declare data through the `networking.domains` NixOS module, a standalone
+  `extraConfig` attrset, or both. `dns-manager.lib.collect` gathers the raw config;
+  the `lib.generate` renderers serialize it to Pkl for the binary.
 - The `dns-manager` Rust binary handles the rest — domain matching, sub→base
   inheritance, multi-host merging, validation, and rendering. It also runs as a
   standalone CLI, usable and testable outside Nix.
 
 ```
-NixOS module / extraConfig  ──collect──▶  dns-manager  ──▶  zonefiles
-        (declare)            (Pkl)         (resolve +        octoDNS config
-                                            render)          cloudflare config
+NixOS module / extraConfig ──collect──▶ raw config
+raw config ──lib.generate──▶ Pkl ──▶ dns-manager binary
+dns-manager binary ──resolve and render──▶ zonefiles, octoDNS and Cloudflare config
 ```
 
 This is especially useful when names are computed rather than static: a module
