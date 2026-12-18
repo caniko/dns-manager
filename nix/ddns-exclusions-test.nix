@@ -1,4 +1,8 @@
-{checkDdnsExclusions}: let
+{
+  checkDdnsExclusions,
+  collectDdnsRecords,
+  formatDdnsExclusionIssue,
+}: let
   writer = fqdn: type: {inherit fqdn type;};
   exclude = name: type: {inherit name type;};
   issue = zone: fqdn: type: reason: {inherit zone fqdn type reason;};
@@ -62,4 +66,21 @@ in
       (issue "example.test" "family.example.test" "AAAA" "orphan exclude")
       (issue "example.test" "host.sub.example.test" "A" "orphan exclude")
     ];
-  }; true
+  }
+  && collectDdnsRecords {
+    ip4Domains = ["a.example.test"];
+    ip6Domains = ["a.example.test"];
+    ddnsHosts = [
+      {
+        fqdn = "b.example.test";
+        families = ["ipv4"];
+      }
+    ];
+  }
+  == [
+    (writer "a.example.test" "A")
+    (writer "a.example.test" "AAAA")
+    (writer "b.example.test" "A")
+  ]
+  && formatDdnsExclusionIssue (issue null "unowned.test" "AAAA" "no managed zone owns this FQDN")
+  == "  unowned.test (? / AAAA): no managed zone owns this FQDN"; true
