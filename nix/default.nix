@@ -30,6 +30,7 @@ nix-manager-core.lib.mkManagerOutputs {
     module = import ./module.nix;
     collect = import ./collect.nix {inherit lib;};
     checkDdnsExclusions = import ./ddns-exclusions.nix {inherit lib;};
+    ddnsChecks = import ./ddns-checks.nix {inherit lib checkDdnsExclusions;};
   in {
     nixosModules = {
       dns = module;
@@ -38,6 +39,7 @@ nix-manager-core.lib.mkManagerOutputs {
 
     lib = {
       inherit collect checkDdnsExclusions;
+      inherit (ddnsChecks) collectDdnsRecords formatDdnsExclusionIssue mkDdnsExclusionChecks;
       generate = pkgs:
         import ./generate.nix {
           inherit lib pkgs;
@@ -67,8 +69,56 @@ nix-manager-core.lib.mkManagerOutputs {
       cargo = cargoFor system;
       serializerFixture = import ./to-pkl-test.nix {inherit lib;};
     in {
-      dns-ddns-exclusions = assert import ./ddns-exclusions-test.nix {inherit checkDdnsExclusions;};
+      dns-ddns-exclusions = assert import ./ddns-exclusions-test.nix {
+        inherit checkDdnsExclusions;
+        inherit (ddnsChecks) collectDdnsRecords formatDdnsExclusionIssue;
+      };
         pkgs.runCommand "dns-ddns-exclusions" {} "touch \"$out\"";
+      dns-ddns-exclusion-checks-smoke = let
+        generated = ddnsChecks.mkDdnsExclusionChecks {
+          inherit pkgs;
+          ip4Domains = ["example.test" "wg.example.test"];
+          ip6Domains = ["example.test"];
+          ddnsHosts = [
+            {
+              fqdn = "dyn.other.test";
+              families = ["ipv4" "ipv6"];
+            }
+          ];
+          zones = {
+            "example.test".exclude = [
+              {
+                name = "@";
+                type = "A";
+              }
+              {
+                name = "@";
+                type = "AAAA";
+              }
+              {
+                name = "wg";
+                type = "A";
+              }
+            ];
+            "other.test".excludeRecords = [
+              {
+                name = "dyn";
+                type = "A";
+              }
+              {
+                name = "dyn";
+                type = "AAAA";
+              }
+            ];
+          };
+          checkPrefix = "fixture";
+        };
+      in
+        pkgs.runCommand "dns-ddns-exclusion-checks-smoke" {} ''
+          test -e ${generated.fixture-ddns-covered-by-excludes}
+          test -e ${generated.fixture-excludes-trace-to-ddns}
+          touch "$out"
+        '';
       # Pkl's default capability client eagerly loads native TLS roots even
       # for local source evaluation. Sandbox tests need an explicit CA bundle.
       nextest = cargo.craneLib.cargoNextest (cargo.commonArgs
