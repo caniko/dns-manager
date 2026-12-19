@@ -31,25 +31,25 @@
       })
       records);
   writers = byKey (lib.concatMap (record: let
-    fqdn = normalize record.fqdn;
-    type = lib.toUpper record.type;
-  in
-    lib.optional (addressType type) {
-      inherit fqdn type;
-      zone = lib.findFirst (zone: inZone zone fqdn) null zoneNames;
-    })
-  ddnsRecords);
-  exclusions = byKey (lib.concatLists (lib.mapAttrsToList (zoneName: settings: let
-    zone = normalize zoneName;
-  in
-    lib.concatMap (record: let
+      fqdn = normalize record.fqdn;
       type = lib.toUpper record.type;
     in
       lib.optional (addressType type) {
-        inherit zone type;
-        fqdn = excludedFqdn zone record.name;
-      }) (settings.excludeRecords or []))
-  zones));
+        inherit fqdn type;
+        zone = lib.findFirst (zone: inZone zone fqdn) null zoneNames;
+      })
+    ddnsRecords);
+  exclusions = byKey (lib.concatLists (lib.mapAttrsToList (zoneName: settings: let
+      zone = normalize zoneName;
+    in
+      lib.concatMap (record: let
+        type = lib.toUpper record.type;
+      in
+        lib.optional (addressType type) {
+          inherit zone type;
+          fqdn = excludedFqdn zone record.name;
+        }) (settings.excludeRecords or []))
+    zones));
   difference = a: b: builtins.attrValues (builtins.removeAttrs a (builtins.attrNames b));
 in {
   missingExcludes = map (record:
