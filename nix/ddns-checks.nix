@@ -60,14 +60,10 @@
     allDdnsRecords = collectDdnsRecords {
       inherit ddnsRecords ip4Domains ip6Domains ddnsHosts;
     };
-    inherit
-      (checkDdnsExclusions {
-        ddnsRecords = allDdnsRecords;
-        zones = normalizeZones zones;
-      })
-      missingExcludes
-      orphanExcludes
-      ;
+    inherit (checkDdnsExclusions {
+      ddnsRecords = allDdnsRecords;
+      zones = normalizeZones zones;
+    }) missingExcludes orphanExcludes;
     coveredName = "${checkPrefix}-ddns-covered-by-excludes";
     orphanName = "${checkPrefix}-excludes-trace-to-ddns";
   in {
